@@ -1,0 +1,6 @@
+{
+  "name": "Adda Zone Chat",
+  "description": "Responsive cross-platform messaging demo with Zustand state management, emoji reactions, image attachments, and React Native Expo source.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
