@@ -43,6 +43,7 @@ function requireAuth(
   }
   const token = authHeader.slice('Bearer '.length).trim();
   const payload = verifyAuthToken(token);
+  console.log("checking auth header", {payload, token});
   if (!payload) {
     res.status(401).json({ error: 'Invalid or expired session token.' });
     return;
@@ -163,6 +164,7 @@ export function createApiRouter() {
 
   router.get('/users/search', requireAuth, async (req: AuthenticatedRequest, res) => {
     const rawQuery = typeof req.query.q === 'string' ? req.query.q : '';
+    console.log("searching");
     const users = await discoverUsers(req.userId!, rawQuery.slice(0, 80));
     res.json({ users });
   });

@@ -286,6 +286,7 @@ export async function discoverUsers(
   }
 
   const candidates = await UserModel.find(filter).limit(30).lean();
+  console.log(candidates);
   const pendingReqs = await FriendRequestModel.find({
     status: 'pending',
     $or: [{ fromUserId: currentUserId }, { toUserId: currentUserId }],

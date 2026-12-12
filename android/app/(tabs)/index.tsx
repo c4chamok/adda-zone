@@ -1,8 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useMemo } from 'react';
 import {
-  FlatList,
   Pressable,
   StyleSheet,
   Text,
@@ -11,8 +8,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar } from '../../src/components/Avatar';
 import { useChatStore } from '../../src/store/useChatStore';
+
 
 export default function ChatsHistoryScreen() {
   const { width } = useWindowDimensions();

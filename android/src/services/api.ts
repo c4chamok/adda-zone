@@ -6,25 +6,30 @@ import type {
   OnlineStatus,
   UserProfile,
 } from '../types/chat';
+import * as SecureStore from 'expo-secure-store';
 
 export function getApiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (configured) return configured.replace(/\/+$/, '');
-  if (Platform.OS === 'android') return 'http://10.0.2.2:3000';
+  if (Platform.OS === 'android') return 'http://192.168.10.131:3000';
   return 'http://localhost:3000';
 }
 
-let authToken: string | null = null;
-
-export function setExpoApiToken(token: string | null): void {
-  authToken = token;
-}
+export const getAuthToken = async () => SecureStore.getItemAsync('auth_token');
+export const setExpoAuthToken = async (token: string | null) => {
+  if (token) {
+    await SecureStore.setItemAsync('auth_token', token);
+  } else {
+    await SecureStore.deleteItemAsync('auth_token');
+  }
+};
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
   };
+  const authToken = await getAuthToken();
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;
   }
@@ -58,11 +63,18 @@ export const expoApi = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
-  
-  getCurrentUser: () => request<{ user: UserProfile }>('/auth/me', { 
-    method: 'GET', 
-    headers: { Authorization: `Bearer ${authToken}` } 
-  }),
+
+  getCurrentUser: async () => {
+    const authToken = await getAuthToken();
+    if (!authToken) {
+      throw new Error('No auth token found');
+    }
+    return request<{ user: UserProfile }>('/auth/me', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${authToken}` }
+    })
+  },
+
 
   updateProfile: (
     updates: Partial<

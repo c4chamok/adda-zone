@@ -3,10 +3,26 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAuthStore } from '../src/store/useAuthStore';
 
+import * as SplashScreen from 'expo-splash-screen';
+
+SplashScreen.setOptions({
+  duration: 500,
+  fade: true,
+});
+
+
 export default function RootLayout() {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { isAuthenticated, fetchUser } = useAuthStore();
   const segments = useSegments();
   const router = useRouter();
+
+  useEffect(() => {
+    (async () => {
+      await fetchUser();
+      await SplashScreen.hideAsync();
+    })();
+
+  }, [fetchUser]);
 
   useEffect(() => {
     const inAuthGroup = segments[0] === '(auth)';

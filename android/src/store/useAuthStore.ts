@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { expoApi, setExpoApiToken } from '../services/api';
+import { expoApi, getAuthToken, setExpoAuthToken } from '../services/api';
 import { OnlineStatus, UserProfile } from '../types/chat';
+import * as SecureStore from 'expo-secure-store';
 
 
 interface AuthState {
@@ -13,6 +14,7 @@ interface AuthState {
     email: string,
     password: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  fetchUser: () => Promise<void>;
   register: (payload: {
     name: string;
     email: string;
@@ -39,7 +41,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ isLoading: true });
     try {
       const { token, user } = await expoApi.login(email, password);
-      setExpoApiToken(token);
+      await setExpoAuthToken(token);
       set({ isAuthenticated: true, isLoading: false, token, user });
       return { ok: true };
     } catch (err) {
@@ -51,11 +53,22 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
+  fetchUser: async () => {
+    set({ isLoading: true });
+    const token = await getAuthToken();
+    if (!token) {
+      set({ isLoading: false });
+      return;
+    }
+    const { user } = await expoApi.getCurrentUser();
+    set({ user, isAuthenticated: true, token, isLoading: false });
+  },
+
   register: async (payload) => {
     set({ isLoading: true });
     try {
       const { token, user } = await expoApi.register(payload);
-      setExpoApiToken(token);
+      await setExpoAuthToken(token);
       set({ isAuthenticated: true, isLoading: false, token, user });
       return { ok: true };
     } catch (err) {
@@ -68,7 +81,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logout: () => {
-    setExpoApiToken(null);
+    setExpoAuthToken(null);
     set({ isAuthenticated: false, token: null, user: null });
   },
 
