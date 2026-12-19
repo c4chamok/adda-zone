@@ -121,7 +121,7 @@ export async function registerUser(input: {
     (cleanEmail.split('@')[0] || 'user')
       .replace(/[^a-z0-9._-]/g, '')
       .slice(0, 24);
-  const passwordHash = hashPassword(input.password);
+  const passwordHash = await hashPassword(input.password);
   const initials = getInitials(cleanName);
 
   const existing = await UserModel.findOne({ email: cleanEmail }).lean();
@@ -159,7 +159,8 @@ export async function authenticateUser(
 ): Promise<{ user: PublicUserDTO } | { error: string }> {
   const cleanEmail = email.trim().toLowerCase();
   const doc = await UserModel.findOne({ email: cleanEmail });
-  if (!doc || !verifyPassword(password, doc.passwordHash)) {
+  const passwordValid = doc ? await verifyPassword(password, doc.passwordHash) : false;
+  if (!doc || !passwordValid) {
     return { error: 'Invalid email or password.' };
   }
 
@@ -275,7 +276,6 @@ export async function discoverUsers(
 ): Promise<DiscoverUserDTO[]> {
   if (!Types.ObjectId.isValid(currentUserId)) return [];
   const cleanQuery = query.trim();
-  const friendIds = new Set(await getFriendIds(currentUserId));
 
   const filter: Record<string, unknown> = {
     _id: { $ne: new Types.ObjectId(currentUserId) },
@@ -286,21 +286,30 @@ export async function discoverUsers(
   }
 
   const candidates = await UserModel.find(filter).limit(30).lean();
-  console.log(candidates);
-  const pendingReqs = await FriendRequestModel.find({
-    status: 'pending',
+  const reqs = await FriendRequestModel.find({
     $or: [{ fromUserId: currentUserId }, { toUserId: currentUserId }],
   }).lean();
 
-  const outgoingMap = new Map<string, IFriendRequestDocument>();
-  const incomingMap = new Map<string, IFriendRequestDocument>();
-  for (const r of pendingReqs) {
-    if (String(r.fromUserId) === currentUserId) {
-      outgoingMap.set(String(r.toUserId), r as IFriendRequestDocument);
+  // const outgoingMap = new Map<string, IFriendRequestDocument>();
+  // const incomingMap = new Map<string, IFriendRequestDocument>();
+  // for (const r of pendingReqs) {
+  //   if (String(r.fromUserId) === currentUserId) {
+  //     outgoingMap.set(String(r.toUserId), r);
+  //   } else {
+  //     incomingMap.set(String(r.fromUserId), r);
+  //   }
+  // }
+
+  const reqsMap = new Map<string, IFriendRequestDocument>();
+
+  for (const r of reqs) {
+    if (r.fromUserId.toString() === currentUserId) {
+      reqsMap.set(r.toUserId.toString(), r)
     } else {
-      incomingMap.set(String(r.fromUserId), r as IFriendRequestDocument);
+      reqsMap.set(r.fromUserId.toString(), r)
     }
   }
+
 
   return candidates.map((doc) => {
     const dto = toPublicUser(doc);
@@ -308,21 +317,26 @@ export async function discoverUsers(
 
     let relation: FriendshipRelation = 'none';
     let requestId: string | undefined;
+    const request = reqsMap.get(dto.id)
 
-    if (friendIds.has(dto.id)) {
+    if (request.status == "accepted") {
       relation = 'friend';
-    } else if (outgoingMap.has(dto.id)) {
+    } else if (request.status == "pending" && request.fromUserId.toString() == currentUserId ) {
       relation = 'outgoing_pending';
-      requestId = String(outgoingMap.get(dto.id)!._id);
-    } else if (incomingMap.has(dto.id)) {
+      requestId = String(request._id);
+    } else if (request.status == "pending" && request.toUserId.toString() == currentUserId) {
       relation = 'incoming_pending';
-      requestId = String(incomingMap.get(dto.id)!._id);
+      requestId = String(request._id);
+    } else {
+      relation = "none"
     }
 
     return { ...dto, relation, requestId };
   });
 }
 
+
+//send frd req to user (using socket)
 export async function sendFriendRequest(
   fromUserId: string,
   toUserId: string
@@ -404,6 +418,8 @@ export async function sendFriendRequest(
   };
 }
 
+
+//send accept request to user (using socket)
 export async function acceptFriendRequest(
   requestId: string,
   actingUserId: string
@@ -469,6 +485,8 @@ export async function acceptFriendRequest(
   };
 }
 
+
+//send rejected request to user (using socket)
 export async function rejectFriendRequest(
   requestId: string,
   actingUserId: string
@@ -627,6 +645,8 @@ export async function getConversationMessages(
   return { messages };
 }
 
+
+//send message to user (using socket)
 export async function createConversationMessage(
   conversationId: string,
   senderId: string,
@@ -685,6 +705,8 @@ export async function createConversationMessage(
   return { message: dto, participants };
 }
 
+
+//send reaction to user (using socket)
 export async function toggleMessageReaction(
   conversationId: string,
   messageId: string,
@@ -749,6 +771,8 @@ export async function toggleMessageReaction(
   return { reactions: nextReactions, participants };
 }
 
+
+//send seen msg to user (using socket)
 export async function markConversationRead(
   conversationId: string,
   userId: string

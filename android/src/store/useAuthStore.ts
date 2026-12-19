@@ -55,13 +55,13 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   fetchUser: async () => {
     set({ isLoading: true });
-    const token = await getAuthToken();
-    if (!token) {
-      set({ isLoading: false });
-      return;
+    try{
+      const token = await getAuthToken();
+      const { user } = await expoApi.getCurrentUser();
+      set({ user, isAuthenticated: true, token, isLoading: false });
+    }catch (err) {
+      set({ isAuthenticated: false, token: null, user: null, isLoading: false });
     }
-    const { user } = await expoApi.getCurrentUser();
-    set({ user, isAuthenticated: true, token, isLoading: false });
   },
 
   register: async (payload) => {

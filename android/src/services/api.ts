@@ -15,12 +15,28 @@ export function getApiBaseUrl(): string {
   return 'http://localhost:3000';
 }
 
-export const getAuthToken = async () => SecureStore.getItemAsync('auth_token');
+export const getAuthToken = async () => {
+
+  if (Platform.OS === 'web') {
+    return window.localStorage.getItem('auth_token');
+  }
+
+  return SecureStore.getItemAsync('auth_token');
+}
 export const setExpoAuthToken = async (token: string | null) => {
-  if (token) {
-    await SecureStore.setItemAsync('auth_token', token);
+  if (Platform.OS === 'web') {
+    if (token) {
+      window.localStorage.setItem('auth_token', token);
+    } else {
+      window.localStorage.removeItem('auth_token');
+    }
   } else {
-    await SecureStore.deleteItemAsync('auth_token');
+
+    if (token) {
+      await SecureStore.setItemAsync('auth_token', token);
+    } else {
+      await SecureStore.deleteItemAsync('auth_token');
+    }
   }
 };
 
